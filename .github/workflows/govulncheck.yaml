@@ -1,8 +1,6 @@
 name: govulncheck
 
 on:
-  schedule:
-    - cron: '0 19 * * *' # UTC 19:00 = JST 4:00
   workflow_dispatch: {}
 
 permissions:
