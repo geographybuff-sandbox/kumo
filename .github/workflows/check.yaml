@@ -1,0 +1,41 @@
+name: check
+on:
+  push:
+    branches: ['check/**']
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with: {go-version-file: go.mod}
+      - run: |
+          set +e
+          make test > t.log 2>&1; rc=$?
+          grep -E '^ *--- FAIL|^FAIL|^panic' t.log
+          echo "rc $rc PASS $(grep -c -- '--- PASS' t.log) FAIL $(grep -c -- '--- FAIL' t.log) SKIP $(grep -c -- '--- SKIP' t.log) packages ok $(grep -c '^ok' t.log)"
+          exit $rc
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with: {go-version-file: go.mod}
+      - run: go mod download && make lint && make fmt-diff
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with: {go-version-file: go.mod}
+      - run: |
+          set +e
+          go build -o bin/kumo ./cmd/kumo
+          bin/kumo --host 0.0.0.0 --port 4566 > kumo.log 2>&1 &
+          for i in $(seq 60); do curl -s localhost:4566/health | grep -q healthy && break; sleep 1; done
+          make test-integration > t.log 2>&1; rc=$?
+          grep -E '^ *--- FAIL|^FAIL|^panic' t.log
+          echo "rc $rc PASS $(grep -c -- '--- PASS' t.log) FAIL $(grep -c -- '--- FAIL' t.log) SKIP $(grep -c -- '--- SKIP' t.log)"
+          exit $rc
